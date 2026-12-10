@@ -1,3 +1,8 @@
+import re
+
+import pandas as pd
+
+
 def pregunta_01():
     """
     El archivo `data/clusters_report.txt` es un reporte de clústeres de
@@ -26,4 +31,38 @@ def pregunta_01():
         ...
     """
 
-    raise NotImplementedError
+    with open("data/clusters_report.txt", encoding="utf-8") as archivo:
+        lineas = archivo.read().splitlines()
+
+    # Las primeras líneas son el encabezado y la línea de guiones
+    inicio = next(i for i, linea in enumerate(lineas) if linea.startswith("---")) + 1
+
+    patron_inicio = re.compile(r"^\s*(\d+)\s+(\d+)\s+(\d+,\d+)\s*%\s*(.*)$")
+    registros = []
+
+    for linea in lineas[inicio:]:
+        if not linea.strip():
+            continue
+        coincidencia = patron_inicio.match(linea)
+        if coincidencia:
+            cluster, cantidad, porcentaje, texto = coincidencia.groups()
+            registros.append(
+                {
+                    "cluster": int(cluster),
+                    "cantidad_de_palabras_clave": int(cantidad),
+                    "porcentaje_de_palabras_clave": float(porcentaje.replace(",", ".")),
+                    "principales_palabras_clave": texto.strip(),
+                }
+            )
+        else:
+            # Continuación de la lista de palabras clave del clúster anterior
+            registros[-1]["principales_palabras_clave"] += " " + linea.strip()
+
+    for registro in registros:
+        texto = registro["principales_palabras_clave"]
+        texto = re.sub(r"\s+", " ", texto).strip()
+        texto = texto.rstrip(".")
+        texto = re.sub(r"\s*,\s*", ", ", texto)
+        registro["principales_palabras_clave"] = texto
+
+    return pd.DataFrame(registros)

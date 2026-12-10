@@ -1,3 +1,8 @@
+import os
+
+import pandas as pd
+
+
 def pregunta_01():
     """
     El archivo `data/solicitudes_de_credito.csv.gz` contiene las solicitudes de
@@ -34,4 +39,79 @@ def pregunta_01():
         ...
     """
 
-    raise NotImplementedError
+    df = pd.read_csv(
+        "data/solicitudes_de_credito.csv.gz",
+        sep=";",
+        index_col=0,
+        encoding="utf-8",
+    )
+
+    # Campos de texto: minúsculas, "-" y "_" como espacios, sin espacios extra
+    columnas_texto = [
+        "sexo",
+        "tipo_de_emprendimiento",
+        "idea_negocio",
+        "barrio",
+        "línea_credito",
+    ]
+    for columna in columnas_texto:
+        df[columna] = (
+            df[columna]
+            .str.lower()
+            .str.replace(r"[-_]", " ", regex=True)
+            .str.replace(r"\s+", " ", regex=True)
+            .str.strip()
+        )
+
+    # Estrato: "02" -> 2
+    df["estrato"] = pd.to_numeric(df["estrato"], errors="coerce").astype("Int64")
+
+    # Comuna: "4.0" -> 4, conservando los faltantes
+    df["comuna_ciudadano"] = pd.to_numeric(
+        df["comuna_ciudadano"], errors="coerce"
+    ).astype("Int64")
+
+    # Monto: "$ 1,200,000.00" -> 1200000
+    df["monto_del_credito"] = (
+        df["monto_del_credito"]
+        .astype(str)
+        .str.replace(r"[$,\s]", "", regex=True)
+    )
+    df["monto_del_credito"] = (
+        pd.to_numeric(df["monto_del_credito"], errors="coerce").round().astype("Int64")
+    )
+
+    # Fechas: vienen como DD/MM/AAAA o AAAA/MM/DD -> AAAA-MM-DD
+    fechas_texto = df["fecha_de_beneficio"].astype(str).str.strip()
+    fechas = pd.to_datetime(fechas_texto, format="%d/%m/%Y", errors="coerce")
+    fechas = fechas.fillna(
+        pd.to_datetime(fechas_texto, format="%Y/%m/%d", errors="coerce")
+    )
+    df["fecha_de_beneficio"] = fechas.dt.strftime("%Y-%m-%d")
+
+    # Registros incompletos (excepto comuna_ciudadano) y duplicados
+    columnas_obligatorias = [c for c in df.columns if c != "comuna_ciudadano"]
+    df = df.dropna(subset=columnas_obligatorias)
+    df = df.drop_duplicates()
+
+    df = df[
+        [
+            "sexo",
+            "tipo_de_emprendimiento",
+            "idea_negocio",
+            "barrio",
+            "estrato",
+            "comuna_ciudadano",
+            "fecha_de_beneficio",
+            "monto_del_credito",
+            "línea_credito",
+        ]
+    ]
+
+    os.makedirs("submission", exist_ok=True)
+    df.to_csv(
+        "submission/solicitudes_de_credito.csv",
+        sep=";",
+        index=False,
+        encoding="utf-8",
+    )
