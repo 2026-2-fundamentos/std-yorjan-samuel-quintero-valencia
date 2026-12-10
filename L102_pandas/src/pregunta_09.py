@@ -1,3 +1,5 @@
+import pandas as pd
+
 def pregunta_09():
     """
     Retorne la tabla `data/tbl0.tsv` completa con una columna adicional
@@ -13,4 +15,7 @@ def pregunta_09():
         ...
     """
 
-    raise NotImplementedError
+    tbl0 = pd.read_csv("data/tbl0.tsv", sep="\t")
+    # Se toma el año como texto porque hay fechas inválidas (p. ej. 1999-02-29)
+    tbl0["year"] = tbl0["c3"].str.split("-").str[0]
+    return tbl0
